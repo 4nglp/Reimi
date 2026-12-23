@@ -292,6 +292,39 @@
   }
 }
 
+/* The link keeps its place while the book rises, so the hover can't flicker */
+.footer-book {
+  display: block;
+}
+
+.footer-book:focus-visible {
+  outline-offset: 1px;
+}
+
+.footer-book span {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 2px 2px 0 0;
+  transition: transform 220ms theme("transitionTimingFunction.out");
+}
+
+.footer-book span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footer-book:hover span {
+    transform: translateY(-12px);
+  }
+}
+
 /* A sideways swipe already shows the tabs scroll */
 .tabs {
   scrollbar-width: none;
@@ -386,7 +419,8 @@
   .btn:active,
   .icon-btn:active,
   .group:hover .lift,
-  .group:hover .cover img {
+  .group:hover .cover img,
+  .footer-book:hover span {
     transform: none;
   }
 

@@ -1,6 +1,7 @@
 import "@styles/globals.css";
 import Footer from "@components/Footer";
 import Nav from "@components/Nav";
+import mangaList from "./mangaList.json";
 
 export const metadata = {
   title: { default: "Reimi", template: "%s | Reimi" },
@@ -17,6 +18,12 @@ export const viewport = {
 // Runs before first paint so the page never flashes the wrong theme
 const themeScript = `try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
 
+const books = mangaList.map(({ id, title, coverUrl }) => ({
+  id,
+  title,
+  coverUrl: `${coverUrl}.256.jpg`,
+}));
+
 const RootLayout = ({ children }) => (
   <html lang="en" suppressHydrationWarning>
     <head>
@@ -31,7 +38,7 @@ const RootLayout = ({ children }) => (
     <body className="flex min-h-dvh flex-col">
       <Nav />
       {children}
-      <Footer />
+      <Footer books={books} />
     </body>
   </html>
 );
