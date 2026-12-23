@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Reader from "@components/Reader";
-import { getChapterNumber, getChapters, getManga } from "@lib/mangadex";
+import { getChapter, getChapters, getManga } from "@lib/mangadex";
 
 const LONG_STRIP = "Long Strip";
 
@@ -11,10 +11,10 @@ async function load(mangaId, chapterId) {
 
     // Another group's version of a chapter isn't in the list, so match its number
     if (!readable.some((chapter) => chapter.id === chapterId)) {
-      const number = await getChapterNumber(chapterId);
-      const twin = readable.find((chapter) => chapter.number === number);
-      if (twin) twin.id = chapterId;
-      else readable.unshift({ id: chapterId, number });
+      const opened = { id: chapterId, ...(await getChapter(chapterId)) };
+      const twin = readable.find((chapter) => chapter.number === opened.number);
+      if (twin) Object.assign(twin, opened);
+      else readable.unshift(opened);
     }
     return { manga, chapters: readable };
   } catch (error) {
@@ -39,6 +39,7 @@ export default async function ChapterPage({ params }) {
       chapterId={id}
       manga={{ id: manga.id, title: manga.title, coverUrl: manga.coverUrl }}
       chapters={chapters.map(({ id: chapterId, number }) => ({ id: chapterId, number }))}
+      groups={chapters.find((chapter) => chapter.id === id).groups}
       longStrip={manga.tags.some((tag) => tag.name === LONG_STRIP)}
     />
   );

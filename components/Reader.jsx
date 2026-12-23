@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -38,7 +38,7 @@ async function fetchPages(chapterId) {
   });
 }
 
-const Reader = ({ manga, chapters, chapterId, longStrip }) => {
+const Reader = ({ manga, chapters, chapterId, groups, longStrip }) => {
   const router = useRouter();
   const prefs = useReaderPrefs();
   const strip = prefs.strip ?? longStrip;
@@ -156,6 +156,24 @@ const Reader = ({ manga, chapters, chapterId, longStrip }) => {
         <p className="text-xl font-black">{chapterLabel(current.number)} finished</p>
         {!next && (
           <p className="mt-1 text-muted">This is the latest chapter you can read here.</p>
+        )}
+        {groups.length > 0 && (
+          <p className="relative z-20 mt-3 text-muted">
+            Translated by{" "}
+            {groups.map(({ id, name }, position) => (
+              <Fragment key={id}>
+                {position > 0 && (position === groups.length - 1 ? " and " : ", ")}
+                <a
+                  href={`https://mangadex.org/group/${id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-bold text-ink underline underline-offset-4 hover:text-spot"
+                >
+                  {name}
+                </a>
+              </Fragment>
+            ))}
+          </p>
         )}
       </div>
       <div className="relative z-20 flex flex-wrap justify-center gap-3">

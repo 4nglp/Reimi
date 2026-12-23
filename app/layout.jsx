@@ -1,4 +1,5 @@
 import "@styles/globals.css";
+import Footer from "@components/Footer";
 import Nav from "@components/Nav";
 
 export const metadata = {
@@ -27,9 +28,10 @@ const RootLayout = ({ children }) => (
         href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap"
       />
     </head>
-    <body>
+    <body className="flex min-h-dvh flex-col">
       <Nav />
       {children}
+      <Footer />
     </body>
   </html>
 );

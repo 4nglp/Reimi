@@ -62,7 +62,15 @@ const ChapterList = ({ mangaId, chapters }) => {
               >
                 {chapterLabel(chapter.number)}
               </span>
-              <span className="min-w-0 flex-1 truncate text-muted">{chapter.title}</span>
+              <span className="min-w-0 flex-1">
+                {chapter.title && <span className="block truncate">{chapter.title}</span>}
+                {chapter.groups.length > 0 && (
+                  <span className="block truncate text-sm text-muted">
+                    <span className="sr-only">Translated by </span>
+                    {chapter.groups.map(({ name }) => name).join(", ")}
+                  </span>
+                )}
+              </span>
               {done && <span className="text-sm text-muted">Read</span>}
               {chapter.externalUrl && (
                 <span className="flex items-center gap-1.5 text-sm text-muted">
