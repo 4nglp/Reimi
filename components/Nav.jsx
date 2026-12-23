@@ -3,20 +3,15 @@ import Form from "next/form";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LuMoon, LuSearch, LuSun } from "react-icons/lu";
+import { setTheme } from "@lib/theme";
 
 const LINKS = [
   { href: "/manga", label: "Browse" },
   { href: "/library", label: "Library" },
 ];
 
-function toggleTheme() {
-  const dark = document.documentElement.classList.toggle("dark");
-  try {
-    localStorage.setItem("theme", dark ? "dark" : "light");
-  } catch {
-    // The choice just won't be remembered
-  }
-}
+const toggleTheme = () =>
+  setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark");
 
 const Nav = () => {
   const pathname = usePathname();

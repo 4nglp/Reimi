@@ -1,83 +1,272 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import CategorySelect from "@components/CategorySelect";
-import Cover from "@components/Cover";
+import { LuLayoutGrid, LuList, LuSettings } from "react-icons/lu";
 import GridSkeleton from "@components/GridSkeleton";
+import HistoryList from "@components/HistoryList";
+import { LibraryCard, LibraryRow } from "@components/LibraryItem";
 import { GRID } from "@components/MangaGrid";
 import Notice from "@components/Notice";
-import { CATEGORIES, useHydrated, useLibrary } from "@lib/storage";
+import SettingsDialog from "@components/SettingsDialog";
+import { readingState } from "@lib/reading";
+import {
+  CATEGORIES,
+  removeFromLibrary,
+  restoreToLibrary,
+  saveLibraryPrefs,
+  useHistory,
+  useHydrated,
+  useLibrary,
+  useLibraryPrefs,
+} from "@lib/storage";
+import { useUpdates } from "@lib/useUpdates";
+
+const ALL = "All";
+const HISTORY = "History";
+const TABS = [ALL, ...CATEGORIES, HISTORY];
+// Finished and dropped series aren't worth checking for new chapters
+const FOLLOWED = ["Reading", "On Hold"];
+const UNDO_MS = 6000;
+
+const SORTS = {
+  recent: "Last read",
+  unread: "Most unread",
+  added: "Date added",
+  title: "Title",
+};
+
+const iconButton = "grid size-11 place-items-center rounded-control text-lg";
 
 const LibraryView = () => {
   const requested = useSearchParams().get("tab");
-  const tab = CATEGORIES.includes(requested) ? requested : CATEGORIES[0];
+  const tab = TABS.includes(requested) ? requested : ALL;
   const hydrated = useHydrated();
   const library = useLibrary();
-  const items = library.filter((manga) => manga.category === tab);
+  const history = useHistory();
+  const prefs = useLibraryPrefs();
+  const [query, setQuery] = useState("");
+  const [removed, setRemoved] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  if (!hydrated) return <GridSkeleton count={6} />;
+  const sort = SORTS[prefs.sort] ? prefs.sort : "recent";
+  const list = prefs.view === "list";
+
+  const progress = new Map(history.map((item) => [item.id, item]));
+  const updates = useUpdates(
+    library
+      .filter((manga) => FOLLOWED.includes(manga.category) && progress.has(manga.id))
+      .map((manga) => progress.get(manga.id))
+  );
+
+  useEffect(() => {
+    if (!removed) return;
+    const timer = setTimeout(() => setRemoved(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [removed]);
+
+  const term = query.trim().toLowerCase();
+  const matches = ({ title }) => title.toLowerCase().includes(term);
+
+  const items = library
+    .filter((manga) => (tab === ALL || manga.category === tab) && matches(manga))
+    .map((manga) => ({
+      manga,
+      state: readingState(
+        manga.id,
+        progress.get(manga.id),
+        FOLLOWED.includes(manga.category) ? updates[manga.id] : undefined
+      ),
+    }));
+
+  const added = ({ manga }) => manga.addedAt || 0;
+  const lastRead = (item) => progress.get(item.manga.id)?.at || added(item);
+  items.sort(
+    {
+      recent: (a, b) => lastRead(b) - lastRead(a),
+      unread: (a, b) => b.state.unread - a.state.unread || lastRead(b) - lastRead(a),
+      added: (a, b) => added(b) - added(a),
+      title: (a, b) => a.manga.title.localeCompare(b.manga.title),
+    }[sort]
+  );
+
+  const count = (name) =>
+    name === ALL
+      ? library.length
+      : name === HISTORY
+        ? 0
+        : library.filter((manga) => manga.category === name).length;
+
+  const remove = (manga) => {
+    removeFromLibrary(manga.id);
+    setRemoved(manga);
+  };
+
+  const Item = list ? LibraryRow : LibraryCard;
+  const hasContent = tab === HISTORY ? history.length > 0 : count(tab) > 0;
 
   return (
     <>
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="text-3xl font-black sm:text-4xl">Library</h1>
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          className="btn btn-quiet pl-3.5"
+        >
+          <LuSettings aria-hidden />
+          Settings
+        </button>
+      </div>
+
       <nav
-        aria-label="Library status"
-        className="-mx-4 flex overflow-x-auto overflow-y-hidden border-b border-line px-4 sm:mx-0 sm:px-0"
+        aria-label="Library sections"
+        className="tabs -mx-4 flex overflow-x-auto overflow-y-hidden border-b border-line px-4 sm:mx-0 sm:px-0"
       >
-        {CATEGORIES.map((name) => {
-          const count = library.filter((manga) => manga.category === name).length;
+        {TABS.map((name) => {
           const active = name === tab;
           return (
             <Link
               key={name}
-              href={`/library?tab=${encodeURIComponent(name)}`}
+              href={name === ALL ? "/library" : `/library?tab=${encodeURIComponent(name)}`}
               replace
+              scroll={false}
               aria-current={active ? "page" : undefined}
               className={`mr-6 flex h-12 shrink-0 items-center gap-2 border-b-2 font-bold -outline-offset-2 ${
                 active ? "border-spot text-ink" : "border-transparent text-muted hover:text-ink"
               }`}
             >
               {name}
-              {count > 0 && <span className="font-medium tabular-nums text-muted">{count}</span>}
+              {hydrated && count(name) > 0 && (
+                <span className="font-medium tabular-nums text-muted">{count(name)}</span>
+              )}
             </Link>
           );
         })}
       </nav>
 
-      {items.length > 0 ? (
-        <ul className={`mt-8 ${GRID}`}>
-          {items.map((manga) => (
-            <li key={manga.id} className="flex flex-col">
-              <Link href={`/manga/${manga.id}`} className="group mb-3 block">
-                <Cover
-                  src={manga.coverImageUrl}
-                  sizes="(min-width: 1024px) 190px, (min-width: 640px) 30vw, 46vw"
-                />
-                <span className="mt-2.5 line-clamp-2 font-bold leading-snug group-hover:text-spot">
-                  {manga.title}
-                </span>
-              </Link>
-              <CategorySelect
-                manga={manga}
-                category={manga.category}
-                className="mt-auto w-full"
-              />
-            </li>
+      {!hydrated && (
+        <div className="mt-8">
+          <GridSkeleton count={6} />
+        </div>
+      )}
+
+      {hydrated && hasContent && (
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label={tab === HISTORY ? "Search your history" : "Search your library"}
+            placeholder={tab === HISTORY ? "Search history" : "Search library"}
+            className="field w-full sm:w-64"
+          />
+          {tab !== HISTORY && (
+            <>
+              <select
+                aria-label="Sort by"
+                value={sort}
+                onChange={(event) => saveLibraryPrefs({ sort: event.target.value })}
+                className="field min-w-0 flex-1 sm:ml-auto sm:flex-none"
+              >
+                {Object.entries(SORTS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <div className="flex">
+                <button
+                  type="button"
+                  aria-label="Grid view"
+                  aria-pressed={!list}
+                  onClick={() => saveLibraryPrefs({ view: "grid" })}
+                  className={`${iconButton} ${list ? "text-muted hover:text-ink" : "bg-surface text-spot"}`}
+                >
+                  <LuLayoutGrid aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label="List view"
+                  aria-pressed={list}
+                  onClick={() => saveLibraryPrefs({ view: "list" })}
+                  className={`${iconButton} ${list ? "bg-surface text-spot" : "text-muted hover:text-ink"}`}
+                >
+                  <LuList aria-hidden />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {hydrated && tab === HISTORY && (
+        <HistoryList
+          items={history.filter(matches)}
+          savedIds={new Set(library.map((manga) => manga.id))}
+          searching={history.length > 0}
+        />
+      )}
+
+      {hydrated && tab !== HISTORY && items.length > 0 && (
+        <ul className={list ? "mt-4 divide-y divide-line" : `mt-7 ${GRID}`}>
+          {items.map(({ manga, state }) => (
+            <Item key={manga.id} manga={manga} state={state} onRemove={() => remove(manga)} />
           ))}
         </ul>
-      ) : (
+      )}
+
+      {hydrated && tab !== HISTORY && items.length === 0 && (
         <Notice
-          title={library.length === 0 ? "Your library is empty" : `Nothing in ${tab}`}
+          title={
+            hasContent
+              ? "No match"
+              : library.length === 0
+                ? "Your library is empty"
+                : `Nothing in ${tab}`
+          }
           action={
-            <Link href="/manga" className="btn btn-primary">
-              Browse all manga
-            </Link>
+            hasContent ? (
+              <button type="button" onClick={() => setQuery("")} className="btn btn-primary">
+                Clear search
+              </button>
+            ) : (
+              <Link href="/manga" className="btn btn-primary">
+                Browse all manga
+              </Link>
+            )
           }
         >
-          {library.length === 0
-            ? "Open a manga and choose “Add to library” to keep it here. Your library is saved in this browser."
-            : "Change a manga’s status to move it to this list."}
+          {hasContent
+            ? `Nothing here is called “${query.trim()}”.`
+            : library.length === 0
+              ? "Open a manga and choose “Add to library” to keep it here, with your progress and unread chapters. Moving from another browser? Restore a backup in Settings."
+              : "Change a manga’s status from its menu to move it to this list."}
         </Notice>
       )}
+
+      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-4 z-40 flex justify-center">
+        {removed && (
+          <div
+            key={removed.id}
+            className="toast pointer-events-auto flex max-w-md items-center gap-3 rounded-control bg-ink py-1.5 pl-4 pr-1.5 text-paper"
+          >
+            <span className="min-w-0 truncate">Removed {removed.title}</span>
+            <button
+              type="button"
+              onClick={() => {
+                restoreToLibrary(removed);
+                setRemoved(null);
+              }}
+              className="btn h-9 shrink-0 px-3 underline underline-offset-4"
+            >
+              Undo
+            </button>
+          </div>
+        )}
+      </div>
+
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
     </>
   );
 };
