@@ -1,45 +1,56 @@
 "use client";
-import { useState } from "react";
 import Link from "next/link";
-import { FaSearch } from "react-icons/fa";
-import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { LuMoon, LuSun } from "react-icons/lu";
+import SearchBox from "@components/SearchBox";
+import { setTheme } from "@lib/theme";
+
+const LINKS = [
+  { href: "/manga", label: "Browse" },
+  { href: "/library", label: "Library" },
+];
+
+const toggleTheme = () =>
+  setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark");
 
 const Nav = () => {
-  const [searchQuery, setSearchQuery] = useState("");
-  const router = useRouter();
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (searchQuery.trim() !== "") {
-      router.push(`/search?q=${searchQuery}`);
-    }
-  };
+  const pathname = usePathname();
+  // The reader has its own controls
+  if (pathname.includes("/chapter/")) return null;
 
   return (
-    <nav className="flex items-center justify-between w-full py-3 mb-4">
-      <div className="flex gap-4 items-center px-3">
-        <Link href="/" className="flex gap-2 items-center">
-          <p>Reimi</p>
-        </Link>
-        <Link href="/library">Library</Link>
-        <Link href="/manga">Browse</Link>
-      </div>
-      <div className="flex items-center w-3/5">
-        <form
-          onSubmit={handleSearch}
-          className="relative flex items-center w-full"
+    <header className="site-nav sticky top-0 z-30 border-b border-line bg-paper">
+      <div className="page relative flex h-16 items-center gap-1 sm:gap-2">
+        <Link
+          href="/"
+          className="mr-2 font-display text-xl transition-colors duration-150 hover:text-spot sm:mr-5"
         >
-          <input
-            type="text"
-            placeholder="Search "
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-12 bg-gray-800 text-white dark:bg-gray-900 dark:text-white pl-4 pr-12 rounded-md focus:outline-none focus:ring-2 focus:ring-white-600"
-          />
-          <FaSearch className="absolute right-3 text-gray-500" />
-        </form>
+          Reimi
+        </Link>
+        <nav aria-label="Main" className="flex h-full">
+          {LINKS.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={pathname.startsWith(href) ? "page" : undefined}
+              className="nav-link"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <SearchBox />
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label="Switch between light and dark"
+          className="icon-btn"
+        >
+          <LuMoon aria-hidden className="theme-icon dark:-rotate-90 dark:opacity-0" />
+          <LuSun aria-hidden className="theme-icon rotate-90 opacity-0 dark:rotate-0 dark:opacity-100" />
+        </button>
       </div>
-    </nav>
+    </header>
   );
 };
 

@@ -1,3 +1,5 @@
+import { fetchRetry } from "@lib/fetchRetry";
+
 export default async function handler(req, res) {
   const { chapterId } = req.query;
   if (!chapterId) {
@@ -7,7 +9,7 @@ export default async function handler(req, res) {
   const userAgent = "Reimi/0.1.0";
 
   try {
-    const response = await fetch(
+    const response = await fetchRetry(
       `https://api.mangadex.org/at-home/server/${chapterId}`,
       {
         headers: {

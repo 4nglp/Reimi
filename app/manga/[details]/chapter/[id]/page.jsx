@@ -1,92 +1,45 @@
-"use client";
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { notFound } from "next/navigation";
+import Reader from "@components/Reader";
+import { getChapterNumber, getChapters, getManga } from "@lib/mangadex";
 
-const MangaReader = () => {
-  const [pages, setPages] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(0);
-  const { id: chapterId } = useParams();
-  const router = useRouter();
+const LONG_STRIP = "Long Strip";
 
-  useEffect(() => {
-    if (!chapterId) return;
+async function load(mangaId, chapterId) {
+  try {
+    const [manga, chapters] = await Promise.all([getManga(mangaId), getChapters(mangaId)]);
+    const readable = chapters.filter((chapter) => !chapter.externalUrl);
 
-    const fetchPages = async () => {
-      try {
-        const response = await fetch(
-          `/api/mangadex-proxy?chapterId=${chapterId}`
-        );
-        const data = await response.json();
-
-        if (data.chapter && data.chapter.data) {
-          const pageUrls = data.chapter.data.map(
-            (file) => `${data.baseUrl}/data/${data.chapter.hash}/${file}`
-          );
-          setPages(pageUrls);
-        }
-      } catch (error) {
-        console.error("Error fetching chapter pages:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchPages();
-  }, [chapterId]);
-
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        router.back();
-      } else if (event.key === "ArrowRight") {
-        handleNextPage();
-      } else if (event.key === "ArrowLeft") {
-        handlePreviousPage();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [router, currentPage, pages]);
-
-  const handleNextPage = () => {
-    if (currentPage < pages.length - 1) {
-      setCurrentPage(currentPage + 1);
+    // Another group's version of a chapter isn't in the list, so match its number
+    if (!readable.some((chapter) => chapter.id === chapterId)) {
+      const number = await getChapterNumber(chapterId);
+      const twin = readable.find((chapter) => chapter.number === number);
+      if (twin) twin.id = chapterId;
+      else readable.unshift({ id: chapterId, number });
     }
-  };
-
-  const handlePreviousPage = () => {
-    if (currentPage > 0) {
-      setCurrentPage(currentPage - 1);
-    }
-  };
-
-  if (loading) {
-    return <div>Loading...</div>;
+    return { manga, chapters: readable };
+  } catch (error) {
+    if (error.status === 404 || error.status === 400) notFound();
+    throw error;
   }
+}
+
+export async function generateMetadata({ params }) {
+  const { details } = await params;
+  const manga = await getManga(details).catch(() => null);
+  return { title: manga?.title };
+}
+
+export default async function ChapterPage({ params }) {
+  const { details, id } = await params;
+  const { manga, chapters } = await load(details, id);
 
   return (
-    <div className="manga-reader-container w-screen h-screen overflow-hidden relative">
-      <button
-        onClick={handlePreviousPage}
-        className="absolute left-0 top-0 h-full w-1/2 z-10"
-        style={{ display: currentPage === 0 ? "none" : "block" }}
-      />
-      <button
-        onClick={handleNextPage}
-        className="absolute right-0 top-0 h-full w-1/2 z-10"
-        style={{ display: currentPage === pages.length - 1 ? "none" : "block" }}
-      />
-      <img
-        src={pages[currentPage]}
-        alt={`Page ${currentPage + 1}`}
-        className="object-contain w-full h-full"
-      />
-    </div>
+    <Reader
+      key={id}
+      chapterId={id}
+      manga={{ id: manga.id, title: manga.title, coverUrl: manga.coverUrl }}
+      chapters={chapters.map(({ id: chapterId, number }) => ({ id: chapterId, number }))}
+      longStrip={manga.tags.some((tag) => tag.name === LONG_STRIP)}
+    />
   );
-};
-
-export default MangaReader;
+}
