@@ -9,6 +9,7 @@ const CategorySelect = ({
   category,
   compact = false,
   onRemove = () => removeFromLibrary(manga.id),
+  onChange = (name) => setCategory(manga, name),
   className = "",
 }) => {
   const select = (
@@ -16,7 +17,7 @@ const CategorySelect = ({
       aria-label={`Library status for ${manga.title}`}
       value={category}
       onChange={({ target }) =>
-        target.value === "remove" ? onRemove() : setCategory(manga, target.value)
+        target.value === "remove" ? onRemove() : onChange(target.value)
       }
       className={
         compact
@@ -36,7 +37,7 @@ const CategorySelect = ({
   if (!compact) return select;
   return (
     <span
-      className={`relative grid size-11 shrink-0 place-items-center rounded-control text-lg text-muted hover:bg-surface hover:text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-spot ${className}`}
+      className={`relative grid size-11 shrink-0 place-items-center rounded-control text-lg text-muted transition-colors duration-150 hover:bg-line hover:text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-spot ${className}`}
     >
       <LuMoreVertical aria-hidden />
       {select}

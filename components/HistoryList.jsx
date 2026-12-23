@@ -3,10 +3,11 @@ import Link from "next/link";
 import { LuX } from "react-icons/lu";
 import Cover from "@components/Cover";
 import Notice from "@components/Notice";
+import { animateChange } from "@lib/animateChange";
 import { chapterLabel, timeAgo } from "@lib/format";
 import { removeFromHistory, setCategory } from "@lib/storage";
 
-const HistoryList = ({ items, savedIds, searching }) => {
+const HistoryList = ({ items, savedIds, searching, rise, onRemove }) => {
   if (items.length === 0) {
     return searching ? (
       <Notice title="No match">Nothing in your history has that title.</Notice>
@@ -26,15 +27,22 @@ const HistoryList = ({ items, savedIds, searching }) => {
 
   return (
     <ul className="mt-4 divide-y divide-line">
-      {items.map((item) => (
-        <li key={item.id} className="flex items-center gap-4 py-3">
+      {items.map((item, index) => (
+        <li
+          key={item.id}
+          className={`${rise ? "rise " : ""}entry-row group flex items-center gap-4`}
+          style={{
+            "--n": Math.min(index, 11),
+            viewTransitionName: index < 60 ? `manga-${item.id}` : undefined,
+          }}
+        >
           <Link
             href={`/manga/${item.id}/chapter/${item.chapterId}`}
-            className="group flex min-w-0 flex-1 items-center gap-4"
+            className="flex min-w-0 flex-1 items-center gap-4"
           >
             <Cover src={item.coverUrl} sizes="56px" small className="w-12 shrink-0 sm:w-14" />
             <span className="min-w-0">
-              <span className="block truncate font-bold group-hover:text-spot">{item.title}</span>
+              <span className="block truncate font-bold transition-colors duration-150 group-hover:text-spot">{item.title}</span>
               <span className="mt-0.5 block text-sm tabular-nums text-muted">
                 {chapterLabel(item.number)}, page {item.page} of {item.pages}
               </span>
@@ -58,8 +66,11 @@ const HistoryList = ({ items, savedIds, searching }) => {
           <button
             type="button"
             aria-label={`Remove ${item.title} from history`}
-            onClick={() => removeFromHistory(item.id)}
-            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-control text-lg text-muted hover:bg-surface hover:text-ink"
+            onClick={() => {
+              onRemove();
+              animateChange(() => removeFromHistory(item.id));
+            }}
+            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-control text-lg text-muted transition-colors duration-150 hover:bg-line hover:text-ink"
           >
             <LuX aria-hidden />
           </button>

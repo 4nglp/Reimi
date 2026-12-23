@@ -29,6 +29,12 @@
     color-scheme: dark;
   }
 
+  /* Short pages have no scrollbar; without this the navbar shifts between them */
+  html:has(.site-nav) {
+    scrollbar-gutter: stable;
+    scroll-padding-top: 80px;
+  }
+
   html {
     -webkit-tap-highlight-color: transparent;
   }
@@ -69,6 +75,76 @@
     transform: scale(0.97);
   }
 
+  .icon-btn {
+    @apply grid size-11 shrink-0 place-items-center rounded-control text-xl hover:bg-surface;
+    transition: transform 160ms theme("transitionTimingFunction.out"),
+      background-color 150ms ease;
+  }
+
+  .icon-btn:active {
+    transform: scale(0.94);
+  }
+
+  .theme-icon {
+    grid-area: 1 / 1;
+    transition: transform 260ms theme("transitionTimingFunction.out"), opacity 160ms ease;
+  }
+
+  .nav-link {
+    @apply relative flex h-full items-center px-2 font-bold text-muted -outline-offset-2 hover:text-ink sm:px-3;
+    transition: color 150ms ease;
+  }
+
+  .nav-link::after {
+    content: "";
+    @apply absolute inset-x-2 -bottom-px h-0.5 bg-control sm:inset-x-3;
+    transform: scaleX(0);
+    transition: transform 220ms theme("transitionTimingFunction.out"),
+      background-color 150ms ease;
+  }
+
+  .nav-link[aria-current] {
+    @apply text-ink;
+  }
+
+  .nav-link[aria-current]::after {
+    @apply bg-spot;
+    transform: none;
+  }
+
+  .search-field {
+    @apply h-11 w-full rounded-control border border-control bg-surface pl-10 pr-11 text-base text-ink outline-none placeholder:text-muted;
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .search-field:focus {
+    @apply border-spot bg-paper;
+    box-shadow: 0 0 0 3px rgb(var(--spot) / 0.25);
+  }
+
+  .search-field::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .suggestions {
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+    transition: opacity 150ms ease, transform 150ms theme("transitionTimingFunction.out");
+  }
+
+  /* Bleeds to the page edges; the padding leaves room for covers to lift */
+  .scroll-row {
+    @apply -mx-4 -my-3 flex gap-4 overflow-x-auto px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:gap-5 lg:px-8;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .entry-row {
+    @apply -mx-3 rounded-control px-3 py-2 hover:bg-surface;
+    transition: background-color 150ms ease;
+  }
+
   .btn-primary {
     @apply bg-spot text-on-spot hover:bg-spot/90;
   }
@@ -96,10 +172,73 @@
     pointer-events: none;
   }
 
+  .lift {
+    transition: transform 220ms theme("transitionTimingFunction.out"), box-shadow 220ms ease;
+  }
+
+  .cover img {
+    transition: transform 400ms theme("transitionTimingFunction.out");
+  }
+
   .skeleton {
     @apply rounded-cover bg-surface;
     animation: pulse 1.6s ease-in-out infinite;
   }
+}
+
+@media (min-width: 640px) {
+  .scroll-row {
+    scroll-padding-inline: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .scroll-row {
+    scroll-padding-inline: 32px;
+  }
+}
+
+/* Touch screens fire a stuck hover after a tap, so this is for mice only */
+@media (hover: hover) and (pointer: fine) {
+  .cover-action {
+    transform: translateY(100%);
+    transition: transform 220ms theme("transitionTimingFunction.out");
+  }
+
+  :is(a:hover, a:focus-visible) > * > .cover-action {
+    transform: none;
+  }
+
+  .group:hover .lift {
+    transform: translateY(-5px);
+    box-shadow: 0 14px 28px -8px rgb(0 0 0 / 0.45);
+  }
+
+  .group:hover .cover img {
+    transform: scale(1.06);
+  }
+}
+
+/* Entries arrive one after another the first time a list appears */
+.rise {
+  animation: rise 380ms theme("transitionTimingFunction.out") backwards;
+  animation-delay: calc(var(--n, 0) * 30ms);
+}
+
+/* Library entries gliding to a new place; see lib/animateChange.js */
+.site-nav {
+  view-transition-name: site-nav;
+}
+
+.toast {
+  view-transition-name: toast;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 280ms;
+  animation-timing-function: theme("transitionTimingFunction.out");
 }
 
 /*
@@ -196,6 +335,11 @@
     opacity: 0;
     transform: translateY(100%);
   }
+
+  .suggestions {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
 
 .fade-in {
@@ -221,6 +365,13 @@
   }
 }
 
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
 @keyframes pulse {
   50% {
     opacity: 0.55;
@@ -232,12 +383,27 @@
     transition: none;
   }
 
-  .btn:active {
+  .btn:active,
+  .icon-btn:active,
+  .group:hover .lift,
+  .group:hover .cover img {
     transform: none;
   }
 
+  .rise {
+    animation-name: fade;
+    animation-delay: 0ms;
+  }
+
+  .nav-link::after,
+  .theme-icon,
+  .cover-action {
+    transition: none;
+  }
+
   .dialog,
-  .toast {
+  .toast,
+  .suggestions {
     transition-property: opacity;
   }
 

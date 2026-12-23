@@ -7,14 +7,15 @@ export const GRID =
 const MangaGrid = ({ items, priority = false }) => (
   <ul className={GRID}>
     {items.map((manga, index) => (
-      <li key={manga.id}>
+      <li key={manga.id} className="rise" style={{ "--n": Math.min(index, 11) }}>
         <Link href={`/manga/${manga.id}`} className="group block">
           <Cover
             src={manga.coverUrl}
             sizes="(min-width: 1024px) 190px, (min-width: 640px) 30vw, 46vw"
             priority={priority && index < 6}
+            className="lift"
           />
-          <span className="mt-2.5 line-clamp-2 font-bold leading-snug group-hover:text-spot">
+          <span className="mt-2.5 line-clamp-2 font-bold leading-snug transition-colors duration-150 group-hover:text-spot">
             {manga.title}
           </span>
           {manga.author && (

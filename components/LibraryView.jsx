@@ -9,12 +9,14 @@ import { LibraryCard, LibraryRow } from "@components/LibraryItem";
 import { GRID } from "@components/MangaGrid";
 import Notice from "@components/Notice";
 import SettingsDialog from "@components/SettingsDialog";
+import { animateChange } from "@lib/animateChange";
 import { readingState } from "@lib/reading";
 import {
   CATEGORIES,
   removeFromLibrary,
   restoreToLibrary,
   saveLibraryPrefs,
+  setCategory,
   useHistory,
   useHydrated,
   useLibrary,
@@ -36,7 +38,8 @@ const SORTS = {
   title: "Title",
 };
 
-const iconButton = "grid size-11 place-items-center rounded-control text-lg";
+const viewButton =
+  "grid size-11 place-items-center rounded-control text-lg transition-colors duration-150";
 
 const LibraryView = () => {
   const requested = useSearchParams().get("tab");
@@ -47,10 +50,20 @@ const LibraryView = () => {
   const prefs = useLibraryPrefs();
   const [query, setQuery] = useState("");
   const [removed, setRemoved] = useState(null);
+  // The tab that has already played its entrance. Later changes glide instead.
+  const [settledTab, setSettledTab] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const sort = SORTS[prefs.sort] ? prefs.sort : "recent";
   const list = prefs.view === "list";
+  const rise = settledTab !== tab;
+
+  const settle = () => setSettledTab(tab);
+  const rearrange = (update) =>
+    animateChange(() => {
+      settle();
+      update();
+    });
 
   const progress = new Map(history.map((item) => [item.id, item]));
   const updates = useUpdates(
@@ -97,10 +110,11 @@ const LibraryView = () => {
         ? 0
         : library.filter((manga) => manga.category === name).length;
 
-  const remove = (manga) => {
-    removeFromLibrary(manga.id);
-    setRemoved(manga);
-  };
+  const remove = (manga) =>
+    rearrange(() => {
+      removeFromLibrary(manga.id);
+      setRemoved(manga);
+    });
 
   const Item = list ? LibraryRow : LibraryCard;
   const hasContent = tab === HISTORY ? history.length > 0 : count(tab) > 0;
@@ -132,7 +146,7 @@ const LibraryView = () => {
               replace
               scroll={false}
               aria-current={active ? "page" : undefined}
-              className={`mr-6 flex h-12 shrink-0 items-center gap-2 border-b-2 font-bold -outline-offset-2 ${
+              className={`mr-6 flex h-12 shrink-0 items-center gap-2 border-b-2 font-bold -outline-offset-2 transition-colors duration-150 ${
                 active ? "border-spot text-ink" : "border-transparent text-muted hover:text-ink"
               }`}
             >
@@ -156,7 +170,10 @@ const LibraryView = () => {
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              settle();
+              setQuery(event.target.value);
+            }}
             aria-label={tab === HISTORY ? "Search your history" : "Search your library"}
             placeholder={tab === HISTORY ? "Search history" : "Search library"}
             className="field w-full sm:w-64"
@@ -166,7 +183,11 @@ const LibraryView = () => {
               <select
                 aria-label="Sort by"
                 value={sort}
-                onChange={(event) => saveLibraryPrefs({ sort: event.target.value })}
+                onChange={(event) => {
+                  // Read now: the update runs later, once React has reset the select
+                  const { value } = event.target;
+                  rearrange(() => saveLibraryPrefs({ sort: value }));
+                }}
                 className="field min-w-0 flex-1 sm:ml-auto sm:flex-none"
               >
                 {Object.entries(SORTS).map(([value, label]) => (
@@ -180,8 +201,8 @@ const LibraryView = () => {
                   type="button"
                   aria-label="Grid view"
                   aria-pressed={!list}
-                  onClick={() => saveLibraryPrefs({ view: "grid" })}
-                  className={`${iconButton} ${list ? "text-muted hover:text-ink" : "bg-surface text-spot"}`}
+                  onClick={() => rearrange(() => saveLibraryPrefs({ view: "grid" }))}
+                  className={`${viewButton} ${list ? "text-muted hover:text-ink" : "bg-surface text-spot"}`}
                 >
                   <LuLayoutGrid aria-hidden />
                 </button>
@@ -189,8 +210,8 @@ const LibraryView = () => {
                   type="button"
                   aria-label="List view"
                   aria-pressed={list}
-                  onClick={() => saveLibraryPrefs({ view: "list" })}
-                  className={`${iconButton} ${list ? "bg-surface text-spot" : "text-muted hover:text-ink"}`}
+                  onClick={() => rearrange(() => saveLibraryPrefs({ view: "list" }))}
+                  className={`${viewButton} ${list ? "bg-surface text-spot" : "text-muted hover:text-ink"}`}
                 >
                   <LuList aria-hidden />
                 </button>
@@ -205,13 +226,23 @@ const LibraryView = () => {
           items={history.filter(matches)}
           savedIds={new Set(library.map((manga) => manga.id))}
           searching={history.length > 0}
+          rise={rise}
+          onRemove={settle}
         />
       )}
 
       {hydrated && tab !== HISTORY && items.length > 0 && (
-        <ul className={list ? "mt-4 divide-y divide-line" : `mt-7 ${GRID}`}>
-          {items.map(({ manga, state }) => (
-            <Item key={manga.id} manga={manga} state={state} onRemove={() => remove(manga)} />
+        <ul key={tab} className={list ? "mt-4 divide-y divide-line" : `mt-7 ${GRID}`}>
+          {items.map(({ manga, state }, index) => (
+            <Item
+              key={manga.id}
+              manga={manga}
+              state={state}
+              index={index}
+              rise={rise}
+              onRemove={() => remove(manga)}
+              onChange={(name) => rearrange(() => setCategory(manga, name))}
+            />
           ))}
         </ul>
       )}
@@ -254,10 +285,12 @@ const LibraryView = () => {
             <span className="min-w-0 truncate">Removed {removed.title}</span>
             <button
               type="button"
-              onClick={() => {
-                restoreToLibrary(removed);
-                setRemoved(null);
-              }}
+              onClick={() =>
+                rearrange(() => {
+                  restoreToLibrary(removed);
+                  setRemoved(null);
+                })
+              }
               className="btn h-9 shrink-0 px-3 underline underline-offset-4"
             >
               Undo

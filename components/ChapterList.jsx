@@ -58,7 +58,7 @@ const ChapterList = ({ mangaId, chapters }) => {
           const row = (
             <>
               <span
-                className={`w-28 shrink-0 font-bold tabular-nums ${done ? "text-muted" : ""}`}
+                className={`w-28 shrink-0 font-bold tabular-nums transition-colors duration-150 group-hover:text-spot ${done ? "text-muted" : ""}`}
               >
                 {chapterLabel(chapter.number)}
               </span>
@@ -76,7 +76,7 @@ const ChapterList = ({ mangaId, chapters }) => {
             </>
           );
           const className =
-            "-mx-3 flex min-h-12 items-center gap-3 rounded-control px-3 py-2 hover:bg-surface";
+            "entry-row group flex min-h-12 items-center gap-3";
 
           return (
             <li key={chapter.id}>

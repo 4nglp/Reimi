@@ -1,4 +1,3 @@
-import Form from "next/form";
 import Link from "next/link";
 import MangaGrid from "@components/MangaGrid";
 import Notice from "@components/Notice";
@@ -16,19 +15,6 @@ const SearchPage = async ({ searchParams }) => {
       <h1 className="text-3xl font-black [overflow-wrap:anywhere] sm:text-4xl">
         {query ? `Results for “${query}”` : "Search"}
       </h1>
-      <Form action="/search" className="mt-5 flex gap-2 md:hidden">
-        <input
-          key={query}
-          type="search"
-          name="q"
-          required
-          defaultValue={query}
-          aria-label="Search manga"
-          placeholder="Search manga"
-          className="field min-w-0 flex-1"
-        />
-        <button className="btn btn-primary">Search</button>
-      </Form>
       <div className="mt-8">
         {results.length > 0 && <MangaGrid items={results} priority />}
         {query && results.length === 0 && (
@@ -43,7 +29,7 @@ const SearchPage = async ({ searchParams }) => {
             Check the spelling, or try the Japanese or Korean title.
           </Notice>
         )}
-        {!query && <p className="text-muted">Type a title to find a series.</p>}
+        {!query && <p className="text-muted">Use the search at the top to find a series by title.</p>}
       </div>
     </main>
   );
