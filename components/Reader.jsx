@@ -10,6 +10,7 @@ import {
   LuFile,
   LuGalleryVertical,
 } from "react-icons/lu";
+import PageImage from "@components/PageImage";
 import { chapterLabel } from "@lib/format";
 import {
   getHistory,
@@ -18,56 +19,31 @@ import {
   saveReaderPrefs,
   useReaderPrefs,
 } from "@lib/storage";
+import { usePageQueue } from "@lib/usePageQueue";
 
 const iconButton =
   "grid size-11 shrink-0 place-items-center rounded-control text-xl hover:bg-surface disabled:pointer-events-none disabled:opacity-35";
+
+const ORIGIN = "https://uploads.mangadex.org";
 
 async function fetchPages(chapterId) {
   const response = await fetch(`/api/mangadex-proxy?chapterId=${chapterId}`);
   if (!response.ok) throw new Error(`Chapter request failed: ${response.status}`);
   const { baseUrl, chapter } = await response.json();
-  return chapter.data.map((file) => `${baseUrl}/data/${chapter.hash}/${file}`);
+  // Where to look for each page, in order: the assigned image server twice, its
+  // smaller copy, then MangaDex's main server
+  return chapter.data.map((file, index) => {
+    const full = `data/${chapter.hash}/${file}`;
+    const small = `data-saver/${chapter.hash}/${chapter.dataSaver[index]}`;
+    return [
+      `${baseUrl}/${full}`,
+      `${baseUrl}/${full}`,
+      `${baseUrl}/${small}`,
+      `${ORIGIN}/${full}`,
+      `${ORIGIN}/${small}`,
+    ];
+  });
 }
-
-const PageImage = ({ src, number, className, ...props }) => {
-  const [state, setState] = useState("loading");
-  const [attempt, setAttempt] = useState(0);
-
-  if (state === "failed") {
-    return (
-      <div className="grid min-h-64 w-full place-content-center justify-items-center gap-3 text-muted">
-        Page {number} didn&apos;t load.
-        <button
-          type="button"
-          className="btn btn-quiet relative z-20"
-          onClick={() => {
-            setAttempt(attempt + 1);
-            setState("loading");
-          }}
-        >
-          Try again
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    // Served from MangaDex's own page network, which next/image can't optimise
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      key={attempt}
-      src={src}
-      alt={`Page ${number}`}
-      referrerPolicy="no-referrer"
-      onLoad={() => setState("loaded")}
-      onError={() => setState("failed")}
-      className={className}
-      // Holds roughly one page of space so the strip doesn't jump while loading
-      style={state === "loading" ? { aspectRatio: "2 / 3" } : undefined}
-      {...props}
-    />
-  );
-};
 
 const Reader = ({ manga, chapters, chapterId, longStrip }) => {
   const router = useRouter();
@@ -82,6 +58,8 @@ const Reader = ({ manga, chapters, chapterId, longStrip }) => {
   const [showBars, setShowBars] = useState(true);
   const scroller = useRef(null);
   const pageRef = useRef(0);
+
+  const { started, onSettled } = usePageQueue(page, pages.length);
 
   const index = chapters.findIndex((chapter) => chapter.id === chapterId);
   const current = chapters[index];
@@ -241,12 +219,13 @@ const Reader = ({ manga, chapters, chapterId, longStrip }) => {
           onClick={(event) => !event.target.closest("a, button") && setShowBars(!showBars)}
           className="h-full scroll-pt-14 overflow-y-auto overscroll-contain pt-14 outline-none"
         >
-          {pages.map((src, number) => (
-            <div key={src} data-page={number} className="mx-auto max-w-[820px]">
+          {pages.map((sources, number) => (
+            <div key={number} data-page={number} className="mx-auto max-w-[820px]">
               <PageImage
-                src={src}
+                sources={sources}
                 number={number + 1}
-                loading={Math.abs(number - page) < 3 ? "eager" : "lazy"}
+                active={started.has(number)}
+                onSettled={onSettled}
                 className="block w-full"
               />
             </div>
@@ -257,41 +236,47 @@ const Reader = ({ manga, chapters, chapterId, longStrip }) => {
 
       {status === "ready" && !strip && (
         <>
-          <div className="grid h-full place-items-center">
-            {page < pages.length ? (
-              <PageImage
-                key={pages[page]}
-                src={pages[page]}
-                number={page + 1}
-                className="h-dvh w-full object-contain"
-              />
-            ) : (
-              finished
-            )}
-          </div>
-          {/* Fetch the next two pages early so turning feels instant */}
-          <div hidden>
-            {pages.slice(page + 1, page + 3).map((src) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={src} src={src} alt="" referrerPolicy="no-referrer" />
-            ))}
-          </div>
+          {/* Pages stay mounted once started, so turning to one shows it at once */}
+          {pages.map(
+            (sources, number) =>
+              started.has(number) && (
+                <div
+                  key={number}
+                  hidden={number !== page}
+                  className={number === page ? "grid h-full place-items-center" : undefined}
+                >
+                  <PageImage
+                    sources={sources}
+                    number={number + 1}
+                    active
+                    onSettled={onSettled}
+                    className="h-dvh w-full object-contain"
+                  />
+                </div>
+              )
+          )}
+          {page >= pages.length && (
+            <div className="grid h-full place-items-center">{finished}</div>
+          )}
           <div className="absolute inset-0 z-10 grid grid-cols-3">
             <button
               type="button"
               tabIndex={-1}
+              className="outline-none"
               aria-label={rightToLeft ? "Next page" : "Previous page"}
               onClick={() => step(rightToLeft ? 1 : -1)}
             />
             <button
               type="button"
               tabIndex={-1}
+              className="outline-none"
               aria-label="Show or hide controls"
               onClick={() => setShowBars(!showBars)}
             />
             <button
               type="button"
               tabIndex={-1}
+              className="outline-none"
               aria-label={rightToLeft ? "Previous page" : "Next page"}
               onClick={() => step(rightToLeft ? -1 : 1)}
             />
