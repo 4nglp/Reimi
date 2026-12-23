@@ -24,24 +24,17 @@ import { usePageQueue } from "@lib/usePageQueue";
 const iconButton =
   "grid size-11 shrink-0 place-items-center rounded-control text-xl hover:bg-surface disabled:pointer-events-none disabled:opacity-35";
 
-const ORIGIN = "https://uploads.mangadex.org";
-
 async function fetchPages(chapterId) {
   const response = await fetch(`/api/mangadex-proxy?chapterId=${chapterId}`);
   if (!response.ok) throw new Error(`Chapter request failed: ${response.status}`);
   const { baseUrl, chapter } = await response.json();
-  // Where to look for each page, in order: the assigned image server twice, its
-  // smaller copy, then MangaDex's main server
+  const from = `?from=${encodeURIComponent(baseUrl)}`;
+  // What to try for each page, in order. Always through our own server, which
+  // tries several of MangaDex's: browsers aren't allowed to load these directly.
   return chapter.data.map((file, index) => {
-    const full = `data/${chapter.hash}/${file}`;
-    const small = `data-saver/${chapter.hash}/${chapter.dataSaver[index]}`;
-    return [
-      `${baseUrl}/${full}`,
-      `${baseUrl}/${full}`,
-      `${baseUrl}/${small}`,
-      `${ORIGIN}/${full}`,
-      `${ORIGIN}/${small}`,
-    ];
+    const full = `/api/page/data/${chapter.hash}/${file}${from}`;
+    const small = `/api/page/data-saver/${chapter.hash}/${chapter.dataSaver[index]}${from}`;
+    return [full, full, small];
   });
 }
 

@@ -1,13 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-const STALL_MS = 20000;
+const STALL_MS = 30000;
 const RETRY_DELAY_MS = 400;
 
-/*
- * MangaDex's image servers often drop or stall a request that works moments
- * later, so each page walks through its list of sources before giving up.
- */
+// Walks through a page's list of sources before giving up
 const PageImage = ({ sources, number, active, onSettled, className }) => {
   const [attempt, setAttempt] = useState(0);
   const [round, setRound] = useState(0);
@@ -57,13 +54,12 @@ const PageImage = ({ sources, number, active, onSettled, className }) => {
   }
 
   return (
-    // Served from MangaDex's own page network, which next/image can't optimise
+    // Pages come from /api/page at full quality, so next/image has nothing to add
     // eslint-disable-next-line @next/next/no-img-element
     <img
       key={`${round}-${attempt}`}
       src={active ? sources[attempt] : undefined}
       alt={`Page ${number}`}
-      referrerPolicy="no-referrer"
       onLoad={() => {
         clearTimeout(retry.current);
         setState("loaded");
