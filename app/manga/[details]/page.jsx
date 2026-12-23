@@ -1,205 +1,106 @@
-import Nav from "@components/Nav";
 import Image from "next/image";
 import Link from "next/link";
-import { LuArrowDownUp } from "react-icons/lu";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import ChapterList from "@components/ChapterList";
+import Cover from "@components/Cover";
+import Description from "@components/Description";
+import MangaActions from "@components/MangaActions";
+import { getBanner } from "@lib/anilist";
+import { getChapters, getManga } from "@lib/mangadex";
 
-async function fetchMangaDetails(currentMangaId) {
-  const res = await fetch(`https://api.mangadex.org/manga/${currentMangaId}`);
-  const data = await res.json();
-  return data.data;
-}
-
-async function fetchAniListData(title) {
-  const query = `
-    query ($title: String) {
-      Media (search: $title, type: MANGA) {
-        bannerImage
-        chapters
-      }
-    }
-  `;
-  const variables = { title };
-  const url = "https://graphql.anilist.co";
-  const options = {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    },
-    body: JSON.stringify({ query, variables }),
-  };
-  const res = await fetch(url, options);
-  const data = await res.json();
-  return {
-    bannerImage: data.data.Media?.bannerImage || null,
-    totalChapters: data.data.Media?.chapters || "Unknown",
-  };
-}
-
-async function fetchCoverImageUrl(coverArtId, mangaId) {
-  const res = await fetch(`https://api.mangadex.org/cover/${coverArtId}`);
-  const data = await res.json();
-  const fileName = data.data.attributes.fileName;
-  return `https://uploads.mangadex.org/covers/${mangaId}/${fileName}`;
-}
-
-async function fetchAuthorName(authorId) {
-  const res = await fetch(`https://api.mangadex.org/author/${authorId}`);
-  const data = await res.json();
-  return data.data.attributes.name;
-}
-
-async function fetchChapters(mangaId, reverse = false) {
-  const res = await fetch(
-    `https://api.mangadex.org/manga/${mangaId}/feed?limit=500&translatedLanguage[]=en&order[chapter]=desc`
-  );
-  const data = await res.json();
-  let chapters = data.data;
-  const uniqueChapters = new Map();
-  chapters.forEach((chapter) => {
-    const chapterKey = `${chapter.attributes.chapter}`;
-    if (!uniqueChapters.has(chapterKey)) {
-      uniqueChapters.set(chapterKey, chapter);
-    }
-  });
-  chapters = Array.from(uniqueChapters.values());
-  if (reverse) {
-    chapters = chapters.reverse();
+const load = cache(async (id) => {
+  try {
+    return await Promise.all([getManga(id), getChapters(id)]);
+  } catch (error) {
+    // MangaDex answers 400 when the ID isn't a valid UUID
+    if (error.status === 404 || error.status === 400) notFound();
+    throw error;
   }
-  return chapters;
+});
+
+export async function generateMetadata({ params }) {
+  const { details } = await params;
+  const [manga] = await load(details);
+  return { title: manga.title, description: manga.description.slice(0, 160) };
 }
 
-export default async function MangaDetailsPage({ params, searchParams }) {
-  const mangaDetails = await fetchMangaDetails(params.details);
-  const mangaTitle = mangaDetails.attributes.title?.en || "No title available";
-  const reverseOrder = searchParams.reverse === "true";
-  const chapters = await fetchChapters(params.details, reverseOrder);
-  const { totalChapters, bannerImage } = await fetchAniListData(mangaTitle);
-  const chapterCount =
-    totalChapters !== "Unknown" ? totalChapters : chapters.length;
-  const coverRel = mangaDetails.relationships.find(
-    (rel) => rel.type === "cover_art"
-  );
-  const coverImageUrl = coverRel
-    ? await fetchCoverImageUrl(coverRel.id, params.details)
-    : null;
-  const authorRel = mangaDetails.relationships.find(
-    (rel) => rel.type === "author"
-  );
-  const authorName = authorRel
-    ? await fetchAuthorName(authorRel.id)
-    : "Unknown Author";
-  const mangaAltTitle =
-    mangaDetails.attributes.altTitles?.find((alt) => alt.en)?.en ||
-    "No alt title available";
-  const mangaDescription =
-    mangaDetails.attributes.description?.en || "No description available";
-  const genres = mangaDetails.attributes.tags || [];
-  const genreNames = genres
-    .map((tag) => tag.attributes?.name?.en)
-    .filter((name) => name !== undefined)
-    .join(", ");
-  const year = mangaDetails.attributes.year || "Unknown year";
-  const status = mangaDetails.attributes.status
-    ? mangaDetails.attributes.status.charAt(0).toUpperCase() +
-      mangaDetails.attributes.status.slice(1)
-    : "Unknown status";
+export default async function MangaDetailsPage({ params }) {
+  const { details: id } = await params;
+  const [manga, chapters] = await load(id);
+  const banner = await getBanner(manga.anilistId);
+
+  const facts = [
+    ["Author", manga.author],
+    ["Status", manga.status && manga.status[0].toUpperCase() + manga.status.slice(1)],
+    ["Published", manga.year],
+  ].filter(([, value]) => value);
 
   return (
-    <>
-      <Nav />
-      <div className="relative w-full h-[400px] bg-cover bg-center">
-        {bannerImage && (
-          <Image
-            src={bannerImage}
-            alt="Banner Image"
-            layout="fill"
-            objectFit="cover"
-            className="rounded-md"
+    <main className="pb-24">
+      {banner && (
+        <div className="relative h-36 bg-surface sm:h-56 lg:h-72">
+          <Image src={banner} alt="" fill priority sizes="100vw" className="object-cover" />
+        </div>
+      )}
+
+      <div className="page">
+        <div className={`flex gap-5 sm:gap-8 ${banner ? "" : "pt-6 md:pt-10"}`}>
+          <Cover
+            src={manga.coverUrl}
+            sizes="(min-width: 1024px) 240px, (min-width: 640px) 190px, 112px"
+            priority
+            className={`w-28 shrink-0 self-start ring-4 ring-paper sm:w-[190px] lg:w-60 ${
+              banner ? "-mt-12 sm:-mt-20 lg:-mt-28" : ""
+            }`}
           />
-        )}
-        <div className="absolute inset-0 flex items-center justify-between p-6 bg-gradient-to-t from-black to-transparent">
-          <div className="w-[150px] h-[225px] sm:w-[200px] sm:h-[300px]">
-            {coverImageUrl && (
-              <Image
-                src={coverImageUrl}
-                alt={`Cover for ${mangaTitle}`}
-                width={150}
-                height={225}
-                objectFit="cover"
-                className="rounded-md sm:w-[200px] sm:h-[300px]"
-              />
+          <div className={`min-w-0 flex-1 ${banner ? "pt-4 sm:pt-6" : ""}`}>
+            <h1 className="text-2xl font-black leading-tight [overflow-wrap:anywhere] sm:text-4xl lg:text-5xl lg:leading-[1.1]">
+              {manga.title}
+            </h1>
+            {manga.originalTitle && manga.originalTitle !== manga.title && (
+              <p className="mt-1.5 text-muted sm:text-lg">{manga.originalTitle}</p>
             )}
-          </div>
-          <div className="flex-1 ml-4 text-white">
-            <h1 className="text-3xl sm:text-5xl font-bold">{mangaTitle}</h1>
-            {mangaAltTitle !== "No alt title available" && (
-              <h2 className="text-xl italic text-gray-300">{mangaAltTitle}</h2>
-            )}
-            <p className="text-sm mt-2">{mangaDescription}</p>
-            <h3 className="text-lg font-bold mt-4">
-              {authorName} | {status} | {year}
-            </h3>
-            <p className="text-sm text-gray-300">
-              {genreNames || "No genres available"}
-            </p>
-            <h3 className="text-lg text-white-200 font-bold mt-1">
-              Total chapters: {chapterCount}
-            </h3>
+            <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-1 text-sm sm:mt-5 sm:text-base">
+              {facts.map(([label, value]) => (
+                <div key={label} className="flex gap-2 sm:block">
+                  <dt className="text-muted">{label}</dt>
+                  <dd className="font-bold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-6 hidden sm:block">
+              <MangaActions manga={manga} chapters={chapters} />
+            </div>
           </div>
         </div>
-      </div>
-      <div className="container mx-auto p-4">
-        <div className="mt-6">
-          <h2 className="text-2xl font-bold mb-4 flex items-center">
-            Chapters{" "}
-            <Link
-              href={{
-                pathname: `/manga/${params.details}`,
-                query: {
-                  reverse: reverseOrder ? "false" : "true",
-                },
-              }}
-            >
-              <LuArrowDownUp className="ml-2 text-xl" />
-            </Link>
-          </h2>
-          <div>
-            {chapters.length > 0 ? (
-              <ul>
-                {chapters.map((chapter) => (
-                  <li key={chapter.id} className="mb-2">
-                    <Link
-                      href={`/manga/${params.details}/chapter/${chapter.id}`}
-                      className="flex items-center justify-between p-2 rounded-md group hover:bg-gray-800 transition w-full"
-                    >
-                      {chapter.attributes.volume && (
-                        <span className="font-bold w-[80px] sm:w-[100px] text-left">
-                          Vol {chapter.attributes.volume}
-                        </span>
-                      )}
-                      <span className="w-[120px] sm:w-[140px] text-left">
-                        Chapter {chapter.attributes.chapter}
-                      </span>
-                      <span
-                        className={`flex-1 min-w-0 text-gray-300 group-hover:text-white text-left ${
-                          chapter.attributes.title
-                            ? "max-w-[300px] truncate"
-                            : "max-w-[300px]"
-                        }`}
-                      >
-                        {chapter.attributes.title || ""}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>No chapters available for this manga.</p>
-            )}
-          </div>
+
+        <div className="mt-6 sm:hidden">
+          <MangaActions manga={manga} chapters={chapters} />
+        </div>
+
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <section aria-labelledby="chapters" className="order-2 lg:order-1">
+            <ChapterList mangaId={manga.id} chapters={chapters} />
+          </section>
+
+          <aside className="order-1 lg:order-2">
+            {manga.description && <Description text={manga.description} />}
+            <ul aria-label="Genres" className="mt-6 flex flex-wrap gap-2">
+              {manga.tags.map((tag) => (
+                <li key={tag.id}>
+                  <Link
+                    href={`/manga?genre=${tag.id}`}
+                    className="block rounded-control bg-surface px-3 py-1.5 text-sm font-medium hover:bg-line"
+                  >
+                    {tag.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </aside>
         </div>
       </div>
-    </>
+    </main>
   );
 }

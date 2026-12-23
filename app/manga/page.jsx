@@ -1,66 +1,76 @@
-import Nav from "@components/Nav";
-import Entry from "@components/Entry";
+import Link from "next/link";
+import BrowseFilters from "@components/BrowseFilters";
+import MangaGrid from "@components/MangaGrid";
+import Notice from "@components/Notice";
+import { getTags, listManga, SORTS } from "@lib/mangadex";
 
-const GetMangaList = async () => {
-  const fetchMangaList = async () => {
-    try {
-      const response = await fetch("https://api.mangadex.org/manga?limit=100", {
-        headers: {
-          "Content-Type": "application/json",
-          "User-Agent": "Reimi@0.1.0 (https://raimi.netlify.app/)",
-        },
-        cache: "no-store",
-      });
+export const metadata = { title: "Browse" };
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch manga data");
-      }
+export default async function BrowsePage({ searchParams }) {
+  const params = await searchParams;
+  const sort = Object.hasOwn(SORTS, params.sort) ? params.sort : "popular";
+  const page = Math.max(1, parseInt(params.page, 10) || 1);
 
-      const data = await response.json();
+  const tags = await getTags();
+  const tag = tags.find((item) => item.id === params.genre);
+  const { items, pages } = await listManga({ sort, tag: tag?.id, page });
 
-      const mangasWithCovers = await Promise.all(
-        data.data.map(async (manga) => {
-          const coverRelationship = manga.relationships.find(
-            (rel) => rel.type === "cover_art"
-          );
-
-          if (coverRelationship) {
-            const coverResponse = await fetch(
-              `https://api.mangadex.org/cover/${coverRelationship.id}`
-            );
-
-            if (!coverResponse.ok) {
-              console.warn(`Cover fetch failed for manga ID ${manga.id}`);
-              return manga;
-            }
-
-            const coverData = await coverResponse.json();
-            return {
-              ...manga,
-              coverUrl: `https://uploads.mangadex.org/covers/${manga.id}/${coverData.data.attributes.fileName}`,
-            };
-          }
-
-          return manga;
-        })
-      );
-
-      return mangasWithCovers;
-    } catch (error) {
-      console.error("Error fetching manga list:", error);
-      return [];
-    }
+  const pageHref = (number) => {
+    const query = new URLSearchParams();
+    if (tag) query.set("genre", tag.id);
+    if (sort !== "popular") query.set("sort", sort);
+    if (number > 1) query.set("page", number);
+    return `/manga?${query}`;
   };
 
-  const mangaList = await fetchMangaList();
-
   return (
-    <>
-      <Nav />
-      <h1 className="text-2xl font-bold mb-4">Manga list</h1>
-      <Entry entries={mangaList} />
-    </>
-  );
-};
+    <main className="page pb-24 pt-6 md:pt-10">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
+        <h1 className="text-3xl font-black sm:text-4xl">{tag ? tag.name : "Browse"}</h1>
+        <BrowseFilters
+          tags={tags}
+          sorts={Object.entries(SORTS).map(([value, { label }]) => [value, label])}
+          tag={tag?.id || ""}
+          sort={sort}
+        />
+      </div>
 
-export default GetMangaList;
+      {items.length > 0 ? (
+        <MangaGrid items={items} priority />
+      ) : (
+        <Notice
+          title="Nothing here"
+          action={
+            <Link href="/manga" className="btn btn-primary">
+              Browse all manga
+            </Link>
+          }
+        >
+          No manga matches this genre and page.
+        </Notice>
+      )}
+
+      {pages > 1 && items.length > 0 && (
+        <nav aria-label="Pages" className="mt-12 flex items-center justify-between gap-4">
+          {page > 1 ? (
+            <Link href={pageHref(page - 1)} className="btn btn-quiet">
+              Previous
+            </Link>
+          ) : (
+            <span className="w-24" />
+          )}
+          <span className="tabular-nums text-muted">
+            Page {page} of {pages}
+          </span>
+          {page < pages ? (
+            <Link href={pageHref(page + 1)} className="btn btn-quiet">
+              Next
+            </Link>
+          ) : (
+            <span className="w-24" />
+          )}
+        </nav>
+      )}
+    </main>
+  );
+}

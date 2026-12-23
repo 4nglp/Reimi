@@ -1,45 +1,81 @@
 "use client";
-import { useState } from "react";
+import Form from "next/form";
 import Link from "next/link";
-import { FaSearch } from "react-icons/fa";
-import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { LuMoon, LuSearch, LuSun } from "react-icons/lu";
+
+const LINKS = [
+  { href: "/manga", label: "Browse" },
+  { href: "/library", label: "Library" },
+];
+
+function toggleTheme() {
+  const dark = document.documentElement.classList.toggle("dark");
+  try {
+    localStorage.setItem("theme", dark ? "dark" : "light");
+  } catch {
+    // The choice just won't be remembered
+  }
+}
 
 const Nav = () => {
-  const [searchQuery, setSearchQuery] = useState("");
-  const router = useRouter();
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (searchQuery.trim() !== "") {
-      router.push(`/search?q=${searchQuery}`);
-    }
-  };
+  const pathname = usePathname();
+  // The reader has its own controls
+  if (pathname.includes("/chapter/")) return null;
 
   return (
-    <nav className="flex items-center justify-between w-full py-3 mb-4">
-      <div className="flex gap-4 items-center px-3">
-        <Link href="/" className="flex gap-2 items-center">
-          <p>Reimi</p>
-        </Link>
-        <Link href="/library">Library</Link>
-        <Link href="/manga">Browse</Link>
-      </div>
-      <div className="flex items-center w-3/5">
-        <form
-          onSubmit={handleSearch}
-          className="relative flex items-center w-full"
-        >
-          <input
-            type="text"
-            placeholder="Search "
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-12 bg-gray-800 text-white dark:bg-gray-900 dark:text-white pl-4 pr-12 rounded-md focus:outline-none focus:ring-2 focus:ring-white-600"
-          />
-          <FaSearch className="absolute right-3 text-gray-500" />
-        </form>
-      </div>
-    </nav>
+    <header className="page flex h-16 items-center gap-1 sm:gap-2">
+      <Link href="/" className="mr-2 font-display text-xl sm:mr-4">
+        Reimi
+      </Link>
+      <nav className="flex">
+        {LINKS.map(({ href, label }) => {
+          const active = pathname.startsWith(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`flex h-11 items-center px-2 font-bold sm:px-3 ${
+                active ? "text-spot" : "text-muted hover:text-ink"
+              }`}
+            >
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+      <Form action="/search" className="relative ml-auto hidden w-72 md:block">
+        <LuSearch
+          aria-hidden
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+        />
+        <input
+          type="search"
+          name="q"
+          required
+          aria-label="Search manga"
+          placeholder="Search manga"
+          className="field w-full pl-9"
+        />
+      </Form>
+      <Link
+        href="/search"
+        aria-label="Search manga"
+        className="ml-auto grid size-11 place-items-center rounded-control text-xl hover:bg-surface md:hidden"
+      >
+        <LuSearch aria-hidden />
+      </Link>
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label="Switch between light and dark"
+        className="grid size-11 place-items-center rounded-control text-xl hover:bg-surface"
+      >
+        <LuMoon aria-hidden className="dark:hidden" />
+        <LuSun aria-hidden className="hidden dark:block" />
+      </button>
+    </header>
   );
 };
 

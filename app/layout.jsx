@@ -1,20 +1,37 @@
 import "@styles/globals.css";
+import Nav from "@components/Nav";
 
 export const metadata = {
-  title: "Reimi",
-  description: "A simple manga reader app",
+  title: { default: "Reimi", template: "%s | Reimi" },
+  description: "A simple manga reader",
 };
 
-const RootLayout = ({ children }) => {
-  return (
-    <html>
-      <body>
-        <div className=" flex flex-col justify-start items-center sm:justify-center sm:px-4 px-6 max-w-full mx-auto">
-          {children}
-        </div>
-      </body>
-    </html>
-  );
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#1d1621" },
+  ],
 };
+
+// Runs before first paint so the page never flashes the wrong theme
+const themeScript = `try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
+
+const RootLayout = ({ children }) => (
+  <html lang="en" suppressHydrationWarning>
+    <head>
+      <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap"
+      />
+    </head>
+    <body>
+      <Nav />
+      {children}
+    </body>
+  </html>
+);
 
 export default RootLayout;

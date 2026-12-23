@@ -1,53 +1,202 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-html {
+@layer base {
+  :root {
+    --paper: 255 255 255;
+    --surface: 246 241 246;
+    --line: 228 219 229;
+    --control: 145 131 149;
+    --ink: 33 22 36;
+    --muted: 104 89 109;
+    --spot: 200 22 88;
+    --on-spot: 255 255 255;
+    --image-outline: oklch(0 0 0 / 0.1);
+    color-scheme: light;
+  }
+
+  .dark {
+    --paper: 29 22 33;
+    --surface: 42 33 47;
+    --line: 61 50 67;
+    --control: 129 114 136;
+    --ink: 246 240 247;
+    --muted: 180 166 186;
+    --spot: 255 138 176;
+    --on-spot: 45 10 26;
+    --image-outline: oklch(1 0 0 / 0.1);
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--spot));
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgb(var(--spot));
+    color: rgb(var(--on-spot));
+  }
+}
+
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8;
+  }
+
+  .btn {
+    @apply inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control px-4 font-bold;
+    transition: transform 160ms theme("transitionTimingFunction.out"),
+      background-color 150ms ease;
+  }
+
+  .btn:active {
+    transform: scale(0.97);
+  }
+
+  .btn-primary {
+    @apply bg-spot text-on-spot hover:bg-spot/90;
+  }
+
+  .btn-quiet {
+    @apply bg-surface text-ink hover:bg-line;
+  }
+
+  .field {
+    @apply h-11 rounded-control border border-control bg-paper px-3 text-base text-ink placeholder:text-muted;
+  }
+
+  .cover {
+    @apply relative block aspect-[2/3] overflow-hidden rounded-cover bg-surface;
+  }
+
+  /* Drawn above the image so it is never covered by it */
+  .cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    outline: 1px solid var(--image-outline);
+    outline-offset: -1px;
+    pointer-events: none;
+  }
+
+  .skeleton {
+    @apply rounded-cover bg-surface;
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+
+/*
+ * The shelf: every book is laid out at its open width and clipped down to a
+ * spine, so opening one only animates transform and clip-path, never layout.
+ */
+.shelf {
+  --open: 272px;
+  --gap: 6px;
+  container-type: inline-size;
+  position: relative;
+  /* Clipped-away parts of the last books would still widen the page */
+  overflow: clip;
+  height: 408px;
+}
+
+.shelf-book {
+  --spine: calc((100cqw - var(--open) - var(--rest) * var(--gap)) / var(--rest));
+  --crop: calc((var(--open) - var(--spine)) / 2);
+  --x: calc(var(--i) * (var(--spine) + var(--gap)));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--open);
   height: 100%;
-  margin: 0;
-  padding: 0;
-  background-color: #121212;
-  color: white;
-  overflow: auto;
+  clip-path: inset(0 var(--crop) round 4px);
+  transform: translateX(calc(var(--x) - var(--crop)));
+  transition: transform 280ms theme("transitionTimingFunction.out"),
+    clip-path 280ms theme("transitionTimingFunction.out");
 }
 
-body {
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  overflow: auto; /* Allow scrolling */
-  background-color: #121212;
-  color: white;
+.shelf-book[data-place="after"] {
+  transform: translateX(
+    calc(var(--x) + var(--open) - var(--spine) - var(--crop))
+  );
 }
 
-/* Manga reader setup */
-.manga-reader-container {
-  width: 100%;
-  height: 100%;
-  overflow: auto; /* Allow scrolling only in manga reader */
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.shelf-book[data-place="open"] {
+  clip-path: inset(0 0 round 4px);
+  transform: translateX(var(--x));
 }
 
-.manga-pages {
-  display: flex;
-  flex-direction: row; /* Flex direction will change based on reading mode */
-  justify-content: center;
-  align-items: center;
-  height: 100%;
-  overflow: hidden;
+.shelf-book:focus-visible {
+  outline-offset: -3px;
 }
 
-.manga-page {
-  max-width: 100%;
-  height: 100vh;
-  object-fit: contain; /* Adjust image fitting */
-  transition: transform 0.5s ease-in-out;
+@media (max-width: 1099px) {
+  .shelf {
+    --open: 220px;
+    height: 330px;
+  }
 }
 
-.search_input {
-  @apply block w-full rounded-md border border-gray-200 bg-white py-2.5 font-satoshi pl-5 pr-12 text-sm shadow-lg font-medium focus:border-black focus:outline-none focus:ring-0;
+.fade-in {
+  animation: fade 200ms theme("transitionTimingFunction.out");
+}
+
+.reader-bar {
+  transition: transform 220ms theme("transitionTimingFunction.out"),
+    opacity 220ms theme("transitionTimingFunction.out");
+}
+
+.reader-bar[data-hidden="top"] {
+  transform: translateY(-100%);
+}
+
+.reader-bar[data-hidden="bottom"] {
+  transform: translateY(100%);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-book {
+    transition: none;
+  }
+
+  .btn:active {
+    transform: none;
+  }
+
+  .reader-bar[data-hidden] {
+    transform: none;
+    opacity: 0;
+  }
+
+  .skeleton {
+    animation: none;
+  }
 }
